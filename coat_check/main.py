@@ -216,58 +216,43 @@ def _antennas_thinking(mini: ReachyMini, stop_event: threading.Event) -> None:
 
 # ── vision ─────────────────────────────────────────────────────────────────────
 class OutfitAnalyzer:
-    """Wraps SmolVLM2-256M for local, offline outfit description."""
+    """
+    Local outfit description using BLIP image captioning.
 
-    MODEL_ID = "HuggingFaceTB/SmolVLM2-256M-Instruct"
+    Using BLIP (Salesforce/blip-image-captioning-base) rather than SmolVLM2
+    because SmolVLM2 requires transformers>=5.x which in turn requires
+    torch>=2.4. BLIP works with torch 2.2 and transformers 4.x and is a
+    ~900 MB one-time download.
 
-    PROMPT = (
-        "Describe what this person is wearing in one concise sentence. "
-        "Focus on: whether they have a coat or jacket, number of layers, "
-        "and how warm the outfit looks overall."
-    )
+    Upgrade path: once on hardware with torch>=2.4, swap MODEL_ID back to
+    HuggingFaceTB/SmolVLM2-256M-Instruct and restore the chat-template
+    inference path below.
+    """
+
+    MODEL_ID = "Salesforce/blip-image-captioning-base"
+    # Conditional prompt — BLIP continues this sentence from the image
+    PROMPT = "a photo of a person wearing"
 
     def __init__(self) -> None:
-        from transformers import AutoModelForVision2Seq, AutoProcessor
+        from transformers import BlipForConditionalGeneration, BlipProcessor
         import torch
 
-        logger.info("Loading SmolVLM2 (%s) — first run downloads ~500 MB…", self.MODEL_ID)
+        logger.info("Loading BLIP (%s) — first run downloads ~900 MB…", self.MODEL_ID)
         self._torch = torch
-        self.processor = AutoProcessor.from_pretrained(self.MODEL_ID)
-        self.model = AutoModelForVision2Seq.from_pretrained(
+        self.processor = BlipProcessor.from_pretrained(self.MODEL_ID)
+        self.model = BlipForConditionalGeneration.from_pretrained(
             self.MODEL_ID,
             torch_dtype=torch.float32,
         )
         self.model.eval()
-        logger.info("SmolVLM2 ready.")
+        logger.info("BLIP ready.")
 
     def analyze(self, frame: np.ndarray) -> str:
         pil_image = Image.fromarray(frame)
-        messages = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "image"},
-                    {"type": "text", "text": self.PROMPT},
-                ],
-            }
-        ]
-        inputs = self.processor.apply_chat_template(
-            messages,
-            add_generation_prompt=True,
-            tokenize=True,
-            return_tensors="pt",
-            return_dict=True,
-            images=[pil_image],
-        )
+        inputs = self.processor(pil_image, self.PROMPT, return_tensors="pt")
         with self._torch.no_grad():
-            generated = self.model.generate(
-                **inputs, max_new_tokens=80, do_sample=False
-            )
-        # Decode only the newly generated tokens
-        new_tokens = generated[:, inputs["input_ids"].shape[1]:]
-        return self.processor.batch_decode(
-            new_tokens, skip_special_tokens=True
-        )[0].strip()
+            output = self.model.generate(**inputs, max_new_tokens=60)
+        return self.processor.decode(output[0], skip_special_tokens=True)
 
 
 # ── recommendation engine ──────────────────────────────────────────────────────

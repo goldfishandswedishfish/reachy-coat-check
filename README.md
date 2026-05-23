@@ -32,14 +32,14 @@ After a few check-ins, Reachy will start giving personalised coat advice based o
 2. Tap the gear icon to open settings (`http://reachy-mini.local:8042`)
 3. Type your city and save — that's it
 
-**First run note:** Coat Check uses [SmolVLM2](https://huggingface.co/HuggingFaceTB/SmolVLM2-256M-Instruct) to analyse outfit photos locally. The model (~500 MB) downloads automatically on first start. Reachy will say "loading" for a minute or two — this is normal and only happens once.
+**First run note:** Coat Check uses [BLIP](https://huggingface.co/Salesforce/blip-image-captioning-base) to analyse outfit photos locally. The model (~900 MB) downloads automatically on first start. Reachy will say "loading" for a minute or two — this is normal and only happens once.
 
 ## What it needs
 
 - No API keys
 - No account
 - Weather via [Open-Meteo](https://open-meteo.com/) (free, no sign-up)
-- Vision via SmolVLM2-256M (runs on-device)
+- Vision via [BLIP](https://huggingface.co/Salesforce/blip-image-captioning-base) (runs on-device)
 - Speech via system TTS (`espeak` on Linux — install with `sudo apt install espeak` if missing)
 
 ---
