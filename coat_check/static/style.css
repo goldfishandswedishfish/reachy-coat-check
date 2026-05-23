@@ -59,11 +59,11 @@ main {
   margin-bottom: 12px;
 }
 
-/* ── city input ──────────────────────────────────────────────────────────── */
-.row { display: flex; gap: 8px; }
+/* ── city input + autocomplete ───────────────────────────────────────────── */
+.location-wrap { position: relative; }
 
 input[type="text"] {
-  flex: 1;
+  width: 100%;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -75,21 +75,34 @@ input[type="text"] {
 }
 input[type="text"]:focus { border-color: var(--accent); }
 
-button {
-  background: var(--accent);
-  border: none;
+.dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
-  color: #000;
-  font-size: 0.95rem;
-  font-weight: 600;
-  padding: 10px 18px;
+  overflow: hidden;
+  z-index: 100;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+}
+
+.dropdown-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px;
   cursor: pointer;
   min-height: 44px;
-  min-width: 64px;
-  transition: opacity 0.15s;
+  transition: background 0.1s;
 }
-button:hover  { opacity: 0.85; }
-button:active { opacity: 0.7;  }
+.dropdown-item:hover,
+.dropdown-item.active { background: var(--border); }
+
+.city-name   { font-size: 0.95rem; font-weight: 500; }
+.city-region { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
 
 .status {
   margin-top: 8px;

@@ -19,9 +19,10 @@
     <section class="card">
       <h2>📍 Your location</h2>
       <p class="hint">Coat Check uses this to fetch weather when you head out.</p>
-      <div class="row">
-        <input id="city-input" type="text" placeholder="e.g. Montreal" autocomplete="off" />
-        <button id="city-btn">Save</button>
+      <div class="location-wrap">
+        <input id="city-input" type="text" placeholder="Start typing a city…"
+               autocomplete="off" spellcheck="false" />
+        <div id="city-dropdown" class="dropdown" hidden></div>
       </div>
       <p id="city-status" class="status"></p>
     </section>

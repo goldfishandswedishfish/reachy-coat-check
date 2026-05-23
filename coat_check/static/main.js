@@ -1,9 +1,12 @@
 /* coat_check settings page */
 
-const cityInput  = document.getElementById("city-input");
-const cityBtn    = document.getElementById("city-btn");
-const cityStatus = document.getElementById("city-status");
-const historyEl  = document.getElementById("history-list");
+const cityInput   = document.getElementById("city-input");
+const cityStatus  = document.getElementById("city-status");
+const dropdown    = document.getElementById("city-dropdown");
+const historyEl   = document.getElementById("history-list");
+
+let debounceTimer = null;
+let ignoreNextInput = false;
 
 // ── load current settings on page open ────────────────────────────────────────
 async function loadSettings() {
@@ -19,39 +22,113 @@ async function loadSettings() {
   }
 }
 
-// ── save city ─────────────────────────────────────────────────────────────────
-cityBtn.addEventListener("click", async () => {
-  const city = cityInput.value.trim();
-  if (!city) return;
+// ── city autocomplete ─────────────────────────────────────────────────────────
+cityInput.addEventListener("input", () => {
+  if (ignoreNextInput) { ignoreNextInput = false; return; }
 
-  cityBtn.disabled   = true;
-  cityBtn.textContent = "…";
-  setStatus(cityStatus, "Looking up city…", "");
+  const q = cityInput.value.trim();
+  clearTimeout(debounceTimer);
+
+  if (q.length < 2) { hideDropdown(); return; }
+
+  debounceTimer = setTimeout(() => searchCities(q), 280);
+});
+
+// Close dropdown on outside click
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".location-wrap")) hideDropdown();
+});
+
+// Keyboard nav in dropdown
+cityInput.addEventListener("keydown", (e) => {
+  const items = dropdown.querySelectorAll(".dropdown-item");
+  const active = dropdown.querySelector(".dropdown-item.active");
+  let idx = Array.from(items).indexOf(active);
+
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    idx = Math.min(idx + 1, items.length - 1);
+    items.forEach(el => el.classList.remove("active"));
+    if (items[idx]) items[idx].classList.add("active");
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    idx = Math.max(idx - 1, 0);
+    items.forEach(el => el.classList.remove("active"));
+    if (items[idx]) items[idx].classList.add("active");
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    if (active) active.click();
+  } else if (e.key === "Escape") {
+    hideDropdown();
+  }
+});
+
+async function searchCities(q) {
+  try {
+    const res     = await fetch(`/settings/search?q=${encodeURIComponent(q)}`);
+    const results = await res.json();
+    showDropdown(results);
+  } catch {
+    hideDropdown();
+  }
+}
+
+function showDropdown(results) {
+  if (!results.length) { hideDropdown(); return; }
+
+  dropdown.innerHTML = results.map((r, i) => `
+    <div class="dropdown-item" data-idx="${i}"
+         data-name="${escAttr(r.name)}"
+         data-display="${escAttr(r.display)}"
+         data-lat="${r.latitude}"
+         data-lon="${r.longitude}">
+      <span class="city-name">${escHtml(r.name)}</span>
+      <span class="city-region">${escHtml([r.region, r.country].filter(Boolean).join(", "))}</span>
+    </div>
+  `).join("");
+
+  dropdown.querySelectorAll(".dropdown-item").forEach(el => {
+    el.addEventListener("click", () => selectCity(el));
+    el.addEventListener("mouseenter", () => {
+      dropdown.querySelectorAll(".dropdown-item").forEach(x => x.classList.remove("active"));
+      el.classList.add("active");
+    });
+  });
+
+  dropdown.hidden = false;
+}
+
+function hideDropdown() {
+  dropdown.hidden = true;
+  dropdown.innerHTML = "";
+}
+
+async function selectCity(el) {
+  const name = el.dataset.display;
+  const lat  = parseFloat(el.dataset.lat);
+  const lon  = parseFloat(el.dataset.lon);
+
+  ignoreNextInput = true;
+  cityInput.value = name;
+  hideDropdown();
+  setStatus(cityStatus, "Saving…", "");
 
   try {
-    const res  = await fetch("/settings/city", {
+    const res  = await fetch("/settings/location", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ city }),
+      body:    JSON.stringify({ name, latitude: lat, longitude: lon }),
     });
     const data = await res.json();
-
     if (data.ok) {
-      setStatus(
-        cityStatus,
-        `✓ Saved — ${data.city} (${data.latitude.toFixed(2)}°, ${data.longitude.toFixed(2)}°)`,
-        "success",
-      );
+      setStatus(cityStatus, `✓ Saved — ${name} (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`, "success");
     } else {
-      setStatus(cityStatus, `✗ ${data.error}`, "error");
+      setStatus(cityStatus, "✗ Could not save location.", "error");
     }
   } catch {
     setStatus(cityStatus, "✗ Could not reach the app backend.", "error");
   }
-
-  cityBtn.disabled   = false;
-  cityBtn.textContent = "Save";
-});
+}
 
 // ── load history ──────────────────────────────────────────────────────────────
 async function loadHistory() {
@@ -104,10 +181,12 @@ function setStatus(el, msg, cls) {
 }
 
 function escHtml(str) {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return String(str)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function escAttr(str) {
+  return String(str).replace(/"/g, "&quot;");
 }
 
 // ── init ──────────────────────────────────────────────────────────────────────

@@ -331,6 +331,54 @@ class CoatCheck(ReachyMiniApp):
         def get_settings():
             return _load_data()["settings"]
 
+        @self.settings_app.get("/settings/search")
+        def search_city(q: str = ""):
+            """Autocomplete endpoint — returns up to 5 matching cities."""
+            if len(q) < 2:
+                return []
+            try:
+                r = requests.get(
+                    "https://geocoding-api.open-meteo.com/v1/search",
+                    params={"name": q, "count": 5},
+                    timeout=5,
+                )
+                results = r.json().get("results", [])
+                return [
+                    {
+                        "name":      item["name"],
+                        "country":   item.get("country", ""),
+                        "region":    item.get("admin1", ""),
+                        "latitude":  item["latitude"],
+                        "longitude": item["longitude"],
+                        "display":   ", ".join(filter(None, [
+                            item["name"],
+                            item.get("admin1", ""),
+                            item.get("country", ""),
+                        ])),
+                    }
+                    for item in results
+                ]
+            except Exception as e:
+                logger.warning("City search failed: %s", e)
+                return []
+
+        class LocationUpdate(BaseModel):
+            name: str
+            latitude: float
+            longitude: float
+
+        @self.settings_app.post("/settings/location")
+        def save_location(body: LocationUpdate):
+            """Save a pre-resolved location (from the autocomplete dropdown)."""
+            data = _load_data()
+            data["settings"].update({
+                "city":      body.name,
+                "latitude":  body.latitude,
+                "longitude": body.longitude,
+            })
+            _save_data(data)
+            return {"ok": True}
+
         @self.settings_app.get("/history")
         def get_history():
             # Return newest first
