@@ -1,3 +1,6 @@
 __pycache__/
 *.egg-info/
 build/
+
+# User data — location, outfit history, profile names, photos
+coat_check/data/

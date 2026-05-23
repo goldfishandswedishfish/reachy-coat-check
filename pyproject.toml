@@ -18,11 +18,17 @@ dependencies = [
     # numpy 2.x breaks torch 2.2 (compiled against numpy 1.x)
     "numpy>=1.24,<2.0",
     "Pillow>=10.0",
+    # safetensors lets transformers load model weights without torch.load (avoids CVE-2025-32434)
+    "safetensors>=0.4",
     # Weather (Open-Meteo, no API key needed)
     "requests>=2.31",
     # Audio resampling for TTS output
     "soundfile>=0.12",
     "scipy>=1.11",
+    # Microphone capture for always-on voice listener
+    "sounddevice>=0.4",
+    # Speech-to-text (uses Google's free web endpoint — no API key)
+    "SpeechRecognition>=3.10",
 ]
 keywords = ["reachy-mini-app"]
 

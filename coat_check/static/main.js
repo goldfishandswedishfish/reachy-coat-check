@@ -189,6 +189,114 @@ function escAttr(str) {
   return String(str).replace(/"/g, "&quot;");
 }
 
+// ── profiles ──────────────────────────────────────────────────────────────────
+const profileList   = document.getElementById("profile-list");
+const profileInput  = document.getElementById("profile-input");
+const profileAddBtn = document.getElementById("profile-add-btn");
+const profileStatus = document.getElementById("profile-status");
+
+async function loadProfiles() {
+  try {
+    const res  = await fetch("/settings/profiles");
+    const list = await res.json();
+    renderProfiles(list);
+  } catch {
+    /* silent */
+  }
+}
+
+function renderProfiles(list) {
+  if (!list.length) {
+    profileList.innerHTML =
+      '<span style="color:var(--muted);font-size:0.85rem">No profiles yet — just you? That\'s fine too.</span>';
+    return;
+  }
+  // list may be array of strings (from add/remove responses) or objects (from GET)
+  const normalised = list.map(p => typeof p === "string" ? { name: p, temperature_unit: "celsius" } : p);
+
+  profileList.innerHTML = normalised.map(p => `
+    <div class="profile-chip" data-name="${escAttr(p.name)}">
+      <span>${escHtml(p.name)}</span>
+      <button class="unit-chip ${p.temperature_unit === 'celsius' ? 'active-c' : 'active-f'}"
+              data-name="${escAttr(p.name)}" data-unit="${escAttr(p.temperature_unit)}">
+        ${p.temperature_unit === "celsius" ? "°C" : "°F"}
+      </button>
+      <button class="remove-btn" aria-label="Remove ${escHtml(p.name)}" data-name="${escAttr(p.name)}">×</button>
+    </div>
+  `).join("");
+
+  profileList.querySelectorAll(".remove-btn").forEach(btn => {
+    btn.addEventListener("click", () => removeProfile(btn.dataset.name));
+  });
+  profileList.querySelectorAll(".unit-chip").forEach(btn => {
+    btn.addEventListener("click", () => toggleProfileUnit(btn));
+  });
+}
+
+async function toggleProfileUnit(btn) {
+  const name    = btn.dataset.name;
+  const current = btn.dataset.unit;
+  const next    = current === "celsius" ? "fahrenheit" : "celsius";
+  try {
+    const res = await fetch(`/settings/profiles/${encodeURIComponent(name)}/unit`, {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ unit: next }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      btn.dataset.unit = next;
+      btn.textContent  = next === "celsius" ? "°C" : "°F";
+      btn.className    = `unit-chip ${next === "celsius" ? "active-c" : "active-f"}`;
+      setStatus(profileStatus, `✓ ${name} set to ${next === "celsius" ? "°C" : "°F"}`, "success");
+    }
+  } catch {
+    setStatus(profileStatus, "✗ Could not reach the app backend.", "error");
+  }
+}
+
+async function addProfile() {
+  const name = profileInput.value.trim();
+  if (!name) return;
+  setStatus(profileStatus, "Saving…", "");
+  try {
+    const res  = await fetch("/settings/profiles", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ name }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      profileInput.value = "";
+      renderProfiles(data.profiles);
+      setStatus(profileStatus, `✓ Added "${name}"`, "success");
+    }
+  } catch {
+    setStatus(profileStatus, "✗ Could not reach the app backend.", "error");
+  }
+}
+
+async function removeProfile(name) {
+  try {
+    const res  = await fetch(`/settings/profiles/${encodeURIComponent(name)}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (data.ok) {
+      renderProfiles(data.profiles);
+      setStatus(profileStatus, `Removed "${name}"`, "");
+    }
+  } catch {
+    setStatus(profileStatus, "✗ Could not reach the app backend.", "error");
+  }
+}
+
+profileAddBtn.addEventListener("click", addProfile);
+profileInput.addEventListener("keydown", e => {
+  if (e.key === "Enter") addProfile();
+});
+
 // ── init ──────────────────────────────────────────────────────────────────────
 loadSettings();
+loadProfiles();
 loadHistory();

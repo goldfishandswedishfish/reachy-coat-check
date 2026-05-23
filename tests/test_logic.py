@@ -132,7 +132,9 @@ class TestDataStore:
         import coat_check.main as m
         monkeypatch.setattr(m, "DATA_FILE", tmp_path / "nonexistent.json")
         data = m._load_data()
-        assert data["entries"] == []
+        # entries is now a dict keyed by profile name
+        assert isinstance(data["entries"], dict)
+        assert data["entries"][m.DEFAULT_PROFILE] == []
         assert "settings" in data
         assert "latitude" in data["settings"]
         assert "longitude" in data["settings"]
@@ -150,14 +152,15 @@ class TestDataStore:
         monkeypatch.setattr(m, "DATA_DIR", tmp_path)
 
         payload = {
-            "settings": {"city": "Montreal", "latitude": 45.5, "longitude": -73.6},
-            "entries": [{"id": "abc", "comfort_feedback": "cold"}],
+            "settings": {"city": "Montreal", "latitude": 45.5, "longitude": -73.6,
+                         "profiles": []},
+            "entries": {"default": [{"id": "abc", "comfort_feedback": "cold"}]},
         }
         m._save_data(payload)
         loaded = m._load_data()
 
         assert loaded["settings"]["city"] == "Montreal"
-        assert loaded["entries"][0]["comfort_feedback"] == "cold"
+        assert loaded["entries"]["default"][0]["comfort_feedback"] == "cold"
 
     def test_save_creates_nested_directory(self, tmp_path, monkeypatch):
         import coat_check.main as m
@@ -185,17 +188,18 @@ class TestDataStore:
         monkeypatch.setattr(m, "DATA_DIR", tmp_path)
 
         data = m._load_data()
-        data["entries"].append(entry(10.0, "cold"))
+        m._get_entries(data, m.DEFAULT_PROFILE).append(entry(10.0, "cold"))
         m._save_data(data)
 
         data2 = m._load_data()
-        data2["entries"].append(entry(12.0, "warm"))
+        m._get_entries(data2, m.DEFAULT_PROFILE).append(entry(12.0, "warm"))
         m._save_data(data2)
 
         final = m._load_data()
-        assert len(final["entries"]) == 2
-        assert final["entries"][0]["comfort_feedback"] == "cold"
-        assert final["entries"][1]["comfort_feedback"] == "warm"
+        default_entries = m._get_entries(final, m.DEFAULT_PROFILE)
+        assert len(default_entries) == 2
+        assert default_entries[0]["comfort_feedback"] == "cold"
+        assert default_entries[1]["comfort_feedback"] == "warm"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -405,3 +409,238 @@ class TestWaitForAntenna:
         result = _wait_for_antenna(mini, stop, timeout=2.0)
         # Should detect the right press (not the stale left)
         assert result == "right"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# _match_profile / _extract_name_and_command
+# ══════════════════════════════════════════════════════════════════════════════
+
+class TestProfileMatching:
+
+    def test_exact_match(self):
+        from coat_check.main import _match_profile
+        assert _match_profile("Kara", ["Kara", "Alex"]) == "Kara"
+
+    def test_case_insensitive_match(self):
+        from coat_check.main import _match_profile
+        assert _match_profile("kara", ["Kara", "Alex"]) == "Kara"
+
+    def test_no_match_returns_none(self):
+        from coat_check.main import _match_profile
+        assert _match_profile("Sam", ["Kara", "Alex"]) is None
+
+    def test_empty_profile_list(self):
+        from coat_check.main import _match_profile
+        assert _match_profile("Kara", []) is None
+
+    def test_extract_its_pattern(self):
+        from coat_check.main import _extract_name_and_command
+        name, cmd = _extract_name_and_command("it's Kara", ["Kara", "Alex"])
+        assert name == "Kara"
+        assert cmd == ""
+
+    def test_extract_for_pattern(self):
+        from coat_check.main import _extract_name_and_command
+        name, cmd = _extract_name_and_command("for Alex", ["Kara", "Alex"])
+        assert name == "Alex"
+
+    def test_extract_name_with_inline_command(self):
+        from coat_check.main import _extract_name_and_command
+        name, cmd = _extract_name_and_command(
+            "it's kara, is this warm enough?", ["Kara", "Alex"]
+        )
+        assert name == "Kara"
+        assert "warm enough" in cmd
+
+    def test_extract_no_name_returns_none(self):
+        from coat_check.main import _extract_name_and_command
+        name, cmd = _extract_name_and_command(
+            "what's the temperature?", ["Kara", "Alex"]
+        )
+        assert name is None
+        assert "temperature" in cmd
+
+    def test_extract_bare_name(self):
+        from coat_check.main import _extract_name_and_command
+        name, cmd = _extract_name_and_command("alex", ["Kara", "Alex"])
+        assert name == "Alex"
+
+    def test_migration_list_to_dict(self, tmp_path, monkeypatch):
+        """Old flat-list entries are migrated to dict format on load."""
+        import json
+        import coat_check.main as m
+        log = tmp_path / "log.json"
+        log.write_text(json.dumps({
+            "settings": {"city": "Paris", "latitude": 48.8, "longitude": 2.3},
+            "entries": [{"id": "x", "comfort_feedback": "cold"}],
+        }))
+        monkeypatch.setattr(m, "DATA_FILE", log)
+        data = m._load_data()
+        assert isinstance(data["entries"], dict)
+        assert data["entries"][m.DEFAULT_PROFILE][0]["comfort_feedback"] == "cold"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# _score_outfit_warmth
+# ══════════════════════════════════════════════════════════════════════════════
+
+class TestScoreOutfitWarmth:
+
+    def test_winter_coat_scores_5(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("a photo of a person wearing a heavy winter coat") == 5
+
+    def test_parka_scores_5(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a parka and snow boots") == 5
+
+    def test_down_jacket_scores_5(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a down jacket") == 5
+
+    def test_puffer_scores_5(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a puffer vest and jeans") == 5
+
+    def test_denim_jacket_scores_4(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("a photo of a person wearing a denim jacket") == 4
+
+    def test_blazer_scores_4(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a black blazer") == 4
+
+    def test_fleece_scores_4(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a fleece and cargo pants") == 4
+
+    def test_sweater_scores_3(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a green sweater") == 3
+
+    def test_hoodie_scores_3(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a grey hoodie") == 3
+
+    def test_cardigan_scores_3(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a cardigan and trousers") == 3
+
+    def test_shirt_scores_2(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a blue shirt and jeans") == 2
+
+    def test_t_shirt_scores_2(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a white t-shirt") == 2
+
+    def test_blouse_scores_2(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a floral blouse") == 2
+
+    def test_tank_top_scores_1(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a tank top and shorts") == 1
+
+    def test_sleeveless_scores_1(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a sleeveless dress") == 1
+
+    def test_unknown_clothing_defaults_to_3(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing something colourful") == 3
+
+    def test_case_insensitive(self):
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a WINTER COAT") == 5
+
+    def test_jacket_beats_sweater_when_both_present(self):
+        """jacket (4) is checked before sweater (3) — jacket wins."""
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a jacket and a sweater") == 4
+
+    def test_sweatshirt_scores_3_not_2(self):
+        """'sweatshirt' contains 'shirt' but must score 3 because sweater family is checked first."""
+        from coat_check.main import _score_outfit_warmth
+        assert _score_outfit_warmth("wearing a sweatshirt") == 3
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# _get_recommendation — outfit-warmth-aware behaviour
+# ══════════════════════════════════════════════════════════════════════════════
+
+class TestGetRecommendationWithOutfitWarmth:
+    """Tests for the two-priority outfit-aware recommendation logic."""
+
+    def _ew(self, temp, feedback, warmth):
+        """Make a log entry with an explicit outfit warmth score."""
+        return {
+            "temperature_out": temp,
+            "comfort_feedback": feedback,
+            "outfit_warmth_score": warmth,
+        }
+
+    # ── Priority 1 (similar outfit) ───────────────────────────────────────────
+
+    def test_similar_outfit_cold_returns_outfit_specific_message(self):
+        from coat_check.main import _get_recommendation
+        entries = [self._ew(10.0, "cold", 2)] * 3
+        result = _get_recommendation(entries, 10.0, current_warmth=2)
+        assert result is not None
+        assert "like this" in result.lower()
+
+    def test_similar_outfit_warm_returns_outfit_specific_message(self):
+        from coat_check.main import _get_recommendation
+        entries = [self._ew(10.0, "warm", 4)] * 3
+        result = _get_recommendation(entries, 10.0, current_warmth=4)
+        assert result is not None
+        assert "similar outfit" in result.lower()
+
+    def test_similar_outfit_cold_mentions_temperature(self):
+        from coat_check.main import _get_recommendation
+        entries = [self._ew(8.0, "cold", 2)] * 3
+        result = _get_recommendation(entries, 8.0, current_warmth=2)
+        assert "8°" in result
+
+    def test_warmth_within_1_counts_as_similar(self):
+        """Score 3 vs 4 (difference of 1) should trigger Priority 1."""
+        from coat_check.main import _get_recommendation
+        entries = [self._ew(10.0, "cold", 4)] * 3
+        result = _get_recommendation(entries, 10.0, current_warmth=3)
+        assert result is not None
+        assert "like this" in result.lower()
+
+    # ── Priority 2 (different outfit) ─────────────────────────────────────────
+
+    def test_different_outfit_cold_falls_through_to_generic_message(self):
+        """History: score-4 outfits at this temp were cold.
+        Today: score-1 outfit — different range → generic temperature advice."""
+        from coat_check.main import _get_recommendation
+        entries = [self._ew(10.0, "cold", 4)] * 3
+        result = _get_recommendation(entries, 10.0, current_warmth=1)
+        assert result is not None
+        assert "usually felt cold" in result.lower()
+
+    def test_different_outfit_message_is_not_outfit_specific(self):
+        from coat_check.main import _get_recommendation
+        entries = [self._ew(10.0, "cold", 5)] * 3
+        result = _get_recommendation(entries, 10.0, current_warmth=1)
+        assert result is not None
+        assert "like this" not in result.lower()
+
+    def test_warmth_beyond_1_counts_as_different(self):
+        """Score 1 vs 4 (difference of 3) falls to Priority 2."""
+        from coat_check.main import _get_recommendation
+        entries = [self._ew(10.0, "cold", 4)] * 3
+        result = _get_recommendation(entries, 10.0, current_warmth=1)
+        assert result is not None
+        assert "usually felt cold" in result.lower()
+
+    def test_entries_without_warmth_score_treated_as_neutral_3(self):
+        """Old log entries missing outfit_warmth_score default to 3 via .get()."""
+        from coat_check.main import _get_recommendation
+        # Entries with no outfit_warmth_score key, current_warmth also 3 → similar
+        entries = [{"temperature_out": 10.0, "comfort_feedback": "cold"}] * 3
+        result = _get_recommendation(entries, 10.0, current_warmth=3)
+        assert result is not None
+        assert "like this" in result.lower()
