@@ -35,3 +35,9 @@ where = ["."]
 
 [tool.setuptools.package-data]
 coat_check = ["**/*"] # Also include all non-.py files
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
