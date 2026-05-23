@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Coat Check – Settings</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+  <header>
+    <h1>🧥 Coat Check</h1>
+    <p class="subtitle">Reachy's personal weather memory</p>
+  </header>
+
+  <main>
+
+    <!-- ── Location ───────────────────────────────────────────────────── -->
+    <section class="card">
+      <h2>📍 Your location</h2>
+      <p class="hint">Coat Check uses this to fetch weather when you head out.</p>
+      <div class="row">
+        <input id="city-input" type="text" placeholder="e.g. Montreal" autocomplete="off" />
+        <button id="city-btn">Save</button>
+      </div>
+      <p id="city-status" class="status"></p>
+    </section>
+
+    <!-- ── How it works ───────────────────────────────────────────────── -->
+    <section class="card">
+      <h2>🤖 How to use</h2>
+      <ol class="steps">
+        <li><strong>Left antenna</strong> — press before heading out.<br>
+            Reachy photographs your outfit and notes the temperature.</li>
+        <li><strong>Right antenna</strong> — press when you get home.<br>
+            Reachy asks if you were cold, warm, or just right.</li>
+        <li>After a few check-ins, Reachy will start giving coat advice
+            based on your own comfort history.</li>
+      </ol>
+    </section>
+
+    <!-- ── History ────────────────────────────────────────────────────── -->
+    <section class="card">
+      <h2>📓 Outfit history</h2>
+      <p class="hint">Your last 10 check-ins.</p>
+      <div id="history-list">
+        <p class="empty">Loading…</p>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/static/main.js"></script>
+</body>
+</html>

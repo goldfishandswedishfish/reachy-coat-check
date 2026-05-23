@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+
+[project]
+name = "coat_check"
+version = "0.1.0"
+description = "Reachy watches your outfit, logs the weather, and learns whether you need a coat."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "reachy-mini",
+    # Vision model (SmolVLM2) — downloads ~500 MB on first run
+    "transformers>=4.40",
+    "torch>=2.0",
+    "Pillow>=10.0",
+    # Weather (Open-Meteo, no API key needed)
+    "requests>=2.31",
+    # Audio resampling for TTS output
+    "soundfile>=0.12",
+    "scipy>=1.11",
+]
+keywords = ["reachy-mini-app"]
+
+[project.entry-points."reachy_mini_apps"]
+coat_check = "coat_check.main:CoatCheck"
+
+[tool.setuptools]
+package-dir = { "" = "." }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+
+[tool.setuptools.package-data]
+coat_check = ["**/*"] # Also include all non-.py files
