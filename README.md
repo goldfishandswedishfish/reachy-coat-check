@@ -67,6 +67,16 @@ Each person in the household gets their own outfit history. Add names in the set
 
 **First run note:** Coat Check uses [BLIP](https://huggingface.co/Salesforce/blip-image-captioning-base) to analyse outfit photos locally. The model (~900 MB) downloads automatically on first start. Reachy will say "loading" for a minute or two — this is normal and only happens once.
 
+## Your first few days
+
+Once you're set up, here's the daily rhythm:
+
+**Heading out** — press the left antenna. Reachy will photograph your outfit and check the temperature. If you have multiple profiles, say `coat check, it's [your name]` first so Reachy logs it against the right person.
+
+**Getting home** — press the right antenna. Reachy will ask how you felt: press left for cold, right for too warm, or just wait if you were comfortable.
+
+**After 3 check-ins**, Reachy has enough to start making personalised suggestions. The more you use it, the more accurate it gets — it learns your specific comfort zone at specific temperatures, not a generic average.
+
 ---
 
 ## What it needs
