@@ -11,24 +11,19 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "reachy-mini",
-    # Vision model (SmolVLM2) — downloads ~500 MB on first run
-    # Pinned to <5.0: transformers 5.x requires torch>=2.4 and renames model classes
+    # Vision — BLIP image captioning, runs on-device (~900 MB download on first run)
+    # Pinned <5.0: transformers 5.x requires torch>=2.4 and renames model classes
     "transformers>=4.40,<5.0",
     "torch>=2.0,<3.0",
-    # numpy 2.x breaks torch 2.2 (compiled against numpy 1.x)
-    "numpy>=1.24,<2.0",
     "Pillow>=10.0",
-    # safetensors lets transformers load model weights without torch.load (avoids CVE-2025-32434)
+    # safetensors: load model weights without torch.load (avoids CVE-2025-32434)
     "safetensors>=0.4",
-    # Weather (Open-Meteo, no API key needed)
+    # Weather via Open-Meteo (no API key needed)
     "requests>=2.31",
-    # Audio resampling for TTS output
-    "soundfile>=0.12",
-    "scipy>=1.11",
-    # Microphone capture for always-on voice listener
-    "sounddevice>=0.4",
     # Speech-to-text (uses Google's free web endpoint — no API key)
     "SpeechRecognition>=3.10",
+    # NOTE: numpy, scipy, sounddevice, soundfile are intentionally omitted —
+    # reachy-mini pins specific versions of each and provides them in its environment.
 ]
 keywords = ["reachy-mini-app"]
 
