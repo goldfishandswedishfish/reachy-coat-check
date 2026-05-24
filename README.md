@@ -17,6 +17,21 @@ Reachy watches what you wear each day, logs the temperature, and asks how you fe
 
 ---
 
+## 💬 Feedback wanted — please try it and tell us what happened
+
+> **This app was built and tested in simulation only.** We'd genuinely love to hear from anyone who runs it on a real Reachy Mini.
+>
+> Drop a note in the **Community tab** or open a GitHub issue with:
+> - Which Reachy Mini you have (Lite or Wireless)
+> - What worked, what didn't, and anything surprising
+> - Any suggestions — big or small
+>
+> This is an early version. Your experience on real hardware is exactly what's needed to make it better. **All feedback is welcome and appreciated.**
+>
+> 👉 [GitHub Issues](https://github.com/goldfishandswedishfish/reachy-coat-check/issues)
+
+---
+
 ## How it works
 
 | Antenna | What it does |
@@ -26,13 +41,33 @@ Reachy watches what you wear each day, logs the temperature, and asks how you fe
 
 After a few check-ins, Reachy will start giving personalised coat advice based on your own history. The recommendation is entirely local — no cloud, no account.
 
+### Voice commands
+
+Say **"coat check"** at any time to interact with Reachy:
+
+| What you say | What happens |
+|---|---|
+| `coat check, it's [name]` | Identifies yourself so Reachy uses your history |
+| `coat check, is this warm enough?` | Reachy looks at your outfit and gives advice |
+| `coat check, what's the temperature?` | Reachy reads the current weather |
+| `coat check, what did I wear last time?` | Reachy recalls your last check-in |
+
+### Multiple people
+
+Each person in the household gets their own outfit history. Add names in the settings page and Reachy will track everyone separately. Each profile has its own °C / °F preference too.
+
+---
+
 ## Setup
 
 1. Install from the Reachy Mini dashboard
 2. Tap the gear icon to open settings (`http://reachy-mini.local:8042`)
-3. Type your city and save — that's it
+3. Type your city and save
+4. Add your name (and anyone else's) in the **Who's using Coat Check?** section
 
 **First run note:** Coat Check uses [BLIP](https://huggingface.co/Salesforce/blip-image-captioning-base) to analyse outfit photos locally. The model (~900 MB) downloads automatically on first start. Reachy will say "loading" for a minute or two — this is normal and only happens once.
+
+---
 
 ## What it needs
 
@@ -40,20 +75,9 @@ After a few check-ins, Reachy will start giving personalised coat advice based o
 - No account
 - Weather via [Open-Meteo](https://open-meteo.com/) (free, no sign-up)
 - Vision via [BLIP](https://huggingface.co/Salesforce/blip-image-captioning-base) (runs on-device)
-- Speech via system TTS (`espeak` on Linux — install with `sudo apt install espeak` if missing)
+- Speech via system TTS (`espeak` on Linux — `sudo apt install espeak` if missing)
 
 ---
-
-## ⚠️ Untested on real hardware
-
-This app was built without access to a physical Reachy Mini and tested only in simulation mode. It follows the SDK patterns from the official docs, but there may be rough edges on a real robot — especially around audio output, camera timing, and antenna sensitivity.
-
-**If you try it, we'd love to hear how it goes.** Please open an issue or leave a comment in the Community tab with:
-- Which version of Reachy Mini you have (Lite or Wireless)
-- Anything that didn't work as expected
-- Any suggestions
-
-Your feedback is what turns a sim-tested app into a solid community tool.
 
 ## Credits
 
