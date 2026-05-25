@@ -5,7 +5,7 @@ colorFrom: blue
 colorTo: indigo
 sdk: static
 pinned: false
-short_description: Reachy learns your personal weather comfort zone and tells you whether you need a coat. Built reachyless — feedback welcome!
+short_description: "Personal coat advisor. Built reachyless — feedback welcome!"
 tags:
  - reachy_mini
  - reachy_mini_python_app
